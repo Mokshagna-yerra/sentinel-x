@@ -1,7 +1,7 @@
 # SENTINEL-X
 ## Edge-Intelligent Machine Condition Monitoring System
 
-Sentinel-X is a two-node embedded monitoring prototype that acquires machine-condition data, evaluates machine state locally, sends telemetry over LoRa, and presents the received data through a browser-based control-room dashboard.
+Sentinel-X is a two-node embedded monitoring prototype that acquires machine-condition data, evaluates machine state locally, sends telemetry over LoRa, and presents received data through a browser-based control-room dashboard.
 
 **Hardware implementation:** breadboard prototype  
 **System validation:** the project owner confirms that the complete system has been tested with physical hardware and that live hardware telemetry reaches the dashboard.
@@ -14,16 +14,13 @@ Sentinel-X is a two-node embedded monitoring prototype that acquires machine-con
  MACHINE NODE                                      CONTROL ROOM
 ┌──────────────────────────┐                 ┌──────────────────────────┐
 │ ESP32 #1                 │                 │ ESP32 #2                 │
-│                          │                 │                          │
-│ MPU6050 (I²C)             │   SX1278 LoRa   │ SX1278 LoRa receiver     │
+│ MPU6050 (I²C)             │  SX1278 / LoRa   │ SX1278 LoRa receiver     │
 │ SW-420 vibration input   │ ──────────────> │ Serial telemetry output  │
 │ DHT11 temperature        │                 └────────────┬─────────────┘
-│                          │                              │ USB serial
-│ Local state / risk logic │                              │ 115200 baud
+│ Local risk/state logic   │                              │ USB serial
 │ OLED + LEDs + buzzer     │                              v
 │ L298N + DC fan           │                 ┌──────────────────────────┐
 └──────────────────────────┘                 │ Python serial bridge     │
-                                             │ JSON telemetry handling  │
                                              │ WebSocket server :8765   │
                                              └────────────┬─────────────┘
                                                           │ WebSocket
@@ -35,7 +32,9 @@ Sentinel-X is a two-node embedded monitoring prototype that acquires machine-con
                                              └──────────────────────────┘
 ```
 
-The Python bridge and browser dashboard are monitoring components. The bridge documentation and implementation state that it does not issue commands to the machine node; local machine-side logic handles the prototype's fan and alert behavior.
+**Important integration note:** the owner confirms that the deployed hardware system provides live dashboard telemetry. However, the supplied source snapshots currently have a serial-protocol mismatch: the control-room firmware prints human-readable diagnostic text, while `backend/serial_bridge.py` expects `MACHINE_DATA:`-prefixed JSON lines. The exact deployed revisions or any intermediate adapter have not yet been identified. See [docs/INTEGRATION_REVIEW.md](docs/INTEGRATION_REVIEW.md) before attempting to reproduce the live pipeline from these files.
+
+The Python bridge is intended as a monitoring component. The bridge source states that it does not issue commands to the machine node; local machine-side logic handles prototype fan and alert behavior.
 
 ## Main capabilities represented in the source
 
@@ -44,9 +43,8 @@ The Python bridge and browser dashboard are monitoring components. The bridge do
 - Local indications through an OLED, status LEDs and buzzer.
 - Fan switching through an L298N motor driver.
 - LoRa telemetry from the machine node to a control-room ESP32.
-- Serial telemetry from the receiver to a Python bridge.
-- WebSocket delivery to a browser dashboard.
-- Dashboard panels for machine state, risk, confidence, sensor telemetry, charts and events.
+- Host-side serial-to-WebSocket bridge.
+- Browser dashboard panels for machine state, risk, confidence, sensor telemetry, charts and events.
 - A separate demo mode for exercising the dashboard without live hardware.
 
 ## Hardware
@@ -77,21 +75,20 @@ firmware/
   machine_node/                 Machine-side ESP32 firmware
   control_room_receiver/        Control-room ESP32 firmware
 backend/
-  serial_bridge.py              Serial-to-WebSocket bridge
   requirements.txt              Python dependencies
-frontend/
-  index.html
-  css/styles.css
-  js/                            Dashboard modules
-hardware/                        Hardware notes and diagrams
-docs/                             Architecture, methodology and testing notes
-media/                            Prototype and dashboard photographs
+docs/
+  ARCHITECTURE.md
+  HARDWARE.md
+  TESTING.md
+  INTEGRATION_REVIEW.md
 ```
+
+The supplied dashboard/backend source bundle is retained in `source-archives/sentinel-x-dashboard-source.zip` until its files are published individually in the repository. The original firmware archive is retained in `source-archives/sentinel-x-original-source.zip`.
 
 ## Software requirements
 
 - Arduino IDE or PlatformIO with an ESP32 development-board platform.
-- Arduino libraries used by the machine firmware: LoRa, DHT sensor library, and Adafruit SSD1306 (with its required graphics dependency). The firmware uses the ESP32 Arduino core I²C/SPI APIs.
+- Arduino libraries used by the machine firmware: LoRa, DHT sensor library, Adafruit SSD1306 and its required graphics dependency.
 - Python 3.
 - Python packages listed in [backend/requirements.txt](backend/requirements.txt).
 - A modern browser.
@@ -100,11 +97,12 @@ Check the firmware's include statements and installed board-core version when se
 
 ## Running the control-room software
 
+The dashboard/backend ZIP contains the supplied frontend and `serial_bridge.py`. Extract it locally before running.
+
 1. Connect the control-room ESP32 to the computer over USB.
 2. Install the Python dependencies:
 
    ```bash
-   cd backend
    python -m venv .venv
    # Windows:
    .venv\Scripts\activate
@@ -127,18 +125,18 @@ Check the firmware's include statements and installed board-core version when se
 
    Replace `COM5` with the actual port on your computer. The bridge source configures serial communication at 115200 baud and a WebSocket server on port 8765 by default.
 
-4. Serve the `frontend/` directory using a local static web server (for example, VS Code Live Server) and open `index.html` through that server.
-5. Confirm that the dashboard indicates the bridge and LoRa link are connected and that incoming telemetry is marked as live.
+4. Serve the frontend directory using a local static web server (for example, VS Code Live Server).
+5. Resolve the serial-protocol mismatch described in [docs/INTEGRATION_REVIEW.md](docs/INTEGRATION_REVIEW.md) before expecting the supplied receiver firmware and bridge snapshots to interoperate.
 
-For dashboard-only demonstration, use the frontend's demo-mode feature. Demo telemetry is simulated and must not be presented as hardware measurements.
+For dashboard-only demonstration, use demo mode. Demo telemetry is simulated and must not be presented as hardware measurements.
 
 ## Testing status
 
 The project owner reports that:
-- the complete system has been tested with physical hardware; and
-- live hardware telemetry is received by the browser dashboard through the ESP32 receiver and Python/WebSocket bridge.
+- the complete system has been tested using physical hardware; and
+- live hardware telemetry successfully reaches the browser dashboard.
 
-Photographs supplied with the project show a breadboard prototype, OLED status output and a dashboard session. The numeric values visible in those photographs are example observations from those captured sessions, not controlled benchmark results.
+Photographs supplied with the project show a breadboard prototype, OLED status output and a dashboard session. Numeric values visible in those photographs are observations from those captured sessions, not controlled benchmark results.
 
 No independently repeatable test report, measured radio range, latency distribution, packet-loss rate, calibration accuracy or long-duration reliability data is currently included.
 
@@ -147,6 +145,7 @@ No independently repeatable test report, measured radio range, latency distribut
 - The hardware is a breadboard prototype; there is no custom PCB in the current implementation.
 - A complete verified pin-connection table and wiring schematic still need to be added.
 - Source comments and internal IMU function names contain MPU6500 wording even though the physical module is MPU6050.
+- The supplied receiver firmware and serial bridge snapshots use different serial data formats.
 - Firmware dependency versions and a reproducible build/test procedure need to be recorded.
 - Quantitative validation (radio range, telemetry latency, packet loss, sensor repeatability and fault-response timing) has not been documented.
 - Risk classification and local fan/alert behavior require further systematic testing before any industrial deployment claim.
@@ -154,15 +153,12 @@ No independently repeatable test report, measured radio range, latency distribut
 
 ## Future improvements
 
+- Align and version the receiver-to-bridge serial protocol.
+- Publish the dashboard/backend modules as individual repository files.
 - Produce a verified circuit schematic and a cleaner, mechanically secure hardware assembly.
 - Design a PCB after validating the breadboard circuit.
 - Add repeatable test procedures and publish measured results with test conditions.
 - Record firmware/library versions and automate available software checks.
-- Improve fault handling, telemetry diagnostics and long-duration monitoring evidence.
-
-## Project evidence
-
-See the [media](media/) directory for photographs of the supplied prototype and dashboard. Architecture and test notes are in [docs/](docs/).
 
 ## Author
 
@@ -170,7 +166,3 @@ See the [media](media/) directory for photographs of the supplied prototype and 
 Electronics and Communication Engineering  
 VNR Vignana Jyothi Institute of Engineering and Technology, Hyderabad  
 GitHub: [Mokshagna-yerra](https://github.com/Mokshagna-yerra)
-
----
-
-This repository is being organized from the project's supplied firmware, backend, frontend and owner-provided hardware evidence. Implementation details not yet verified are explicitly marked as pending rather than inferred.
