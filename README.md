@@ -72,10 +72,10 @@ Exact pin-to-pin wiring and complete supply specifications have not yet been sep
 
 ```text
 firmware/
-  machine_node/                 Machine-side ESP32 firmware
-  control_room_receiver/        Control-room ESP32 firmware
+  machine_node/machine_node.ino.gz  Machine-side ESP32 firmware (gzip-compressed)
+  control_room_receiver/            Control-room ESP32 firmware
 backend/
-  requirements.txt              Python dependencies
+  requirements.txt                 Python dependencies (bridge source pending)
 docs/
   ARCHITECTURE.md
   HARDWARE.md
@@ -83,7 +83,7 @@ docs/
   INTEGRATION_REVIEW.md
 ```
 
-The supplied dashboard/backend source bundle is retained in `source-archives/sentinel-x-dashboard-source.zip` until its files are published individually in the repository. The original firmware archive is retained in `source-archives/sentinel-x-original-source.zip`.
+The machine-node firmware is stored as the exact original source compressed with gzip at [`firmware/machine_node/machine_node.ino.gz`](firmware/machine_node/machine_node.ino.gz). Decompress it before opening in Arduino IDE (for example, `gzip -dk firmware/machine_node/machine_node.ino.gz` on macOS/Linux, or use 7-Zip on Windows). The control-room receiver firmware is stored as a normal `.ino` file. The dashboard and Python bridge source files have been received and audited, but are **not yet committed as individual files**; only their Python dependency list is currently present. The integration mismatch is documented in [docs/INTEGRATION_REVIEW.md](docs/INTEGRATION_REVIEW.md).
 
 ## Software requirements
 
@@ -97,7 +97,7 @@ Check the firmware's include statements and installed board-core version when se
 
 ## Running the control-room software
 
-The dashboard/backend ZIP contains the supplied frontend and `serial_bridge.py`. Extract it locally before running.
+The dashboard and Python bridge source bundle is not yet included in this GitHub repository. The local source ZIP supplied during development contains the frontend and `serial_bridge.py`; extract it locally to inspect or run those components. The repository's `backend/requirements.txt` lists the Python dependencies.
 
 1. Connect the control-room ESP32 to the computer over USB.
 2. Install the Python dependencies:
@@ -125,7 +125,7 @@ The dashboard/backend ZIP contains the supplied frontend and `serial_bridge.py`.
 
    Replace `COM5` with the actual port on your computer. The bridge source configures serial communication at 115200 baud and a WebSocket server on port 8765 by default.
 
-4. Serve the frontend directory using a local static web server (for example, VS Code Live Server).
+4. Serve the extracted frontend directory using a local static web server (for example, VS Code Live Server).
 5. Resolve the serial-protocol mismatch described in [docs/INTEGRATION_REVIEW.md](docs/INTEGRATION_REVIEW.md) before expecting the supplied receiver firmware and bridge snapshots to interoperate.
 
 For dashboard-only demonstration, use demo mode. Demo telemetry is simulated and must not be presented as hardware measurements.
@@ -154,7 +154,7 @@ No independently repeatable test report, measured radio range, latency distribut
 ## Future improvements
 
 - Align and version the receiver-to-bridge serial protocol.
-- Publish the dashboard/backend modules as individual repository files.
+- Publish the received dashboard/backend source files individually in this repository.
 - Produce a verified circuit schematic and a cleaner, mechanically secure hardware assembly.
 - Design a PCB after validating the breadboard circuit.
 - Add repeatable test procedures and publish measured results with test conditions.
